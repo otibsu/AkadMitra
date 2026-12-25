@@ -1,0 +1,44 @@
+# AkadMitra v2.0.0 — Fiqih Muamalah Digital
+
+Aplikasi web statis berbahasa Indonesia untuk simulasi 12 jenis akad, penyusunan draf perjanjian, pencatatan kas, agenda jatuh tempo, dan laporan.
+
+## Publikasi di GitHub Pages
+
+1. Ekstrak ZIP. Jangan unggah ZIP sebagai satu berkas.
+2. Buat repository GitHub, misalnya `akadmitra`.
+3. Unggah seluruh isi folder hasil ekstrak ke root repository pada branch `main`. Pastikan `index.html`, `style.css`, `models.js`, `app.js`, dan `docx.js` berada sejajar, bukan dalam folder tambahan. Sertakan `.nojekyll` jika terlihat.
+4. Commit berkas. Di repository pilih Settings → Pages.
+5. Pada Build and deployment, pilih Source: Deploy from a branch, Branch: main, Folder: /(root), lalu Save.
+6. Setelah deployment selesai, buka alamat Pages yang ditampilkan GitHub. Situs Pages biasa dapat diakses publik; periksa pengaturan akses sebelum publikasi.
+
+Dokumentasi resmi: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+
+## Menjalankan secara lokal
+
+Buka `index.html` di browser. Untuk pengalaman penyimpanan lokal dan clipboard yang konsisten, gunakan server HTTP statis, misalnya:
+
+```bash
+python -m http.server 8000
+```
+
+Buka http://localhost:8000. Tidak perlu database, API key, npm install atau build.
+
+## Isi
+
+- index.html — antarmuka responsif.
+- style.css — tampilan.
+- models.js — model perhitungan khusus 12 akad.
+- app.js — navigasi, simulasi, riwayat, dokumen, pencatatan, laporan, cadangan.
+- docx.js — generator dokumen Word asli (Open XML).
+- tests/check.cjs — uji hitungan lokal (Node.js).
+- .nojekyll — penanda situs statis GitHub Pages.
+
+Pengujian: dari root repository jalankan `node tests/check.cjs`.
+
+## Data dan batasan
+
+Data simulasi, catatan kas, dan agenda tersimpan pada localStorage browser. Data di URL situs AkadMitra yang sebelumnya diterbitkan tidak otomatis berpindah ke domain GitHub Pages. Jika diperlukan, ekspor cadangan JSON dari menu Pencatatan Kas di situs lama, lalu impor di situs baru; impor mengganti catatan lokal setelah konfirmasi. Identitas surat hanya ada di memori halaman sampai diekspor. Jangan memasukkan data sensitif di catatan kas. Simpan cadangan secara aman.
+
+Agenda jatuh tempo bersifat manual, tanpa notifikasi otomatis. Laporan kas bukan laporan akuntansi atau jaminan laba. Draf surat bukan nasihat hukum atau penetapan kepatuhan syariah. Pastikan objek, hak, ketentuan dan risiko akad benar-benar nyata; tinjau bersama ahli hukum dan syariah sebelum digunakan. Referensi fatwa ada di menu Panduan.
+
+Versi ini adalah source lengkap dari AkadMitra 2.0 dengan tata letak direktori disesuaikan untuk GitHub Pages.
