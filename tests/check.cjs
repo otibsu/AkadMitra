@@ -1,7 +1,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 require('../models.js');const {models,rp,alloc}=global.AkadModels;
+require('../doc-templates.js'); const templates=global.AkadDocTemplates;
 const expected={ijarah:18000000,lease:14400000,syirkah:25800000,mudharabah:13600000,murabahah:18000000,mmq:80500000,imbt:39000000,qardh:5000000,salam:10000000,istishna:12000000,wakalah:500000,jualah:900000};
-const s=fs.readFileSync('app.js','utf8'),src=s.substring(0,s.indexOf("document.addEventListener('click'"));const ctx={window:{AkadModels:global.AkadModels},Intl,Date,console,crypto,localStorage:{getItem:()=>null}};vm.createContext(ctx);vm.runInContext(src+';globalThis.test={normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell};',ctx);const {normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell}=ctx.test;
+const s=fs.readFileSync('app.js','utf8'),src=s.substring(0,s.indexOf("document.addEventListener('click'"));const ctx={window:{AkadModels:global.AkadModels,AkadDocTemplates:templates},Intl,Date,console,crypto,localStorage:{getItem:()=>null}};vm.createContext(ctx);vm.runInContext(src+';globalThis.test={normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell,newDoc,renderDocFields,renderDocument,unfilledDoc,docs,setDocType:t=>{type=t}};',ctx);const {normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell}=ctx.test;
 assert.equal(Object.keys(models).length,12);
 const sum=(rows,index)=>rows.reduce((a,row)=>a+(typeof row[index]==='number'?row[index]:0),0);
 for(const [t,m] of Object.entries(models)){const r=m.calc(m.defaults);assert.equal(r.value,expected[t],t);assert.ok(r.valid,t);assert.ok(m.terms(m.defaults,r).every(x=>typeof x[1]==='string'&&!x[1].includes('undefined')),t);assert.equal(m.checks.length,3);}
@@ -24,3 +25,73 @@ for(let n=1;n<=240;n++){
  let jualah=models.jualah.calc({...models.jualah.defaults,target:n,achieved:Math.floor(n/2)});assert.equal(sum(jualah.rows,2),jualah.value);
 }
 console.log('12 model × 240 = 2,880 skenario perhitungan lulus, termasuk jadwal, pembulatan, rugi, impor & rekap kas.');
+
+// Template text, context-change preservation, and generated agreement tests.
+let cases=0;
+for(const t of Object.keys(models)){
+ for(const c of Object.keys(templates.contexts)){
+  const fields=templates.make(t,c);
+  assert.deepEqual(Object.keys(fields).sort(),[...templates.fields].sort());
+  for(const f of templates.fields){
+   assert.ok(fields[f].trim().length>60&&fields[f].length<=2400, t+' '+c+' '+f);
+   assert.ok(!fields[f].includes('undefined'),t+' '+c+' '+f);
+  }
+  assert.ok(Object.values(fields).some(v=>templates.countUnfilled(v)>0));
+  cases++;
+ }
+ ctx.test.setDocType(t);
+ const d=ctx.test.docs[t].data;
+ assert.equal(d.context,templates.defaults[t]);
+ for(const f of templates.fields)assert.ok(d[f].trim().length>60,t+' '+f);
+ const html=ctx.test.renderDocument();
+ assert.ok(html.includes('DRAF PERJANJIAN')&&html.includes('Pasal'),t);
+ assert.ok(html.includes('[nama Pihak I]'),t);
+ assert.ok(ctx.test.unfilledDoc()>0,t);
+}
+const edited=templates.make('syirkah','property');
+edited.object='Nama usaha Sewa Makmur — redaksi sendiri';
+let merged=templates.merge('syirkah','property','land',edited);
+assert.equal(merged.values.object,edited.object);
+assert.equal(merged.preserved,1);
+assert.equal(merged.values.proof,templates.make('syirkah','land').proof);
+merged=templates.merge('syirkah','property','land',edited,true);
+assert.equal(merged.preserved,0);
+assert.equal(merged.values.object,templates.make('syirkah','land').object);
+assert.ok(templates.countUnfilled(templates.rahn.review.text)>0);
+assert.ok(templates.countUnfilled(templates.rahn.settled.text)>0);
+ctx.test.setDocType('syirkah');
+const sy=ctx.test.docs.syirkah.data;
+sy.rahnStatus='review';sy.rahnMemo=templates.rahn.review.text;
+let html=ctx.test.renderDocument();
+assert.ok(html.includes('Status: draf rencana')&&html.includes('Kedudukan akad baru'));
+sy.rahnStatus='settled';sy.rahnMemo=templates.rahn.settled.text;
+html=ctx.test.renderDocument();
+assert.ok(html.includes('Kedudukan akad baru')&&html.includes('Bukti penyelesaian'));
+sy.rahnStatus='new';sy.rahnMemo='';
+assert.ok(!ctx.test.renderDocument().includes('Kedudukan akad baru'));
+console.log(cases+' kombinasi template, 12 naskah akad, preservasi edit, reset, dan status gadai lama lulus.');
+
+// DOM adapter test for actual generated field markup and control handlers.
+const elements=new Map();
+const el=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',style:{},hidden:false});return elements.get(id)};
+ctx.document={getElementById:el,querySelectorAll:()=>[]};
+ctx.confirm=()=>true;ctx.setTimeout=()=>1;ctx.clearTimeout=()=>{};
+ctx.test.setDocType('ijarah');
+ctx.test.renderDocFields();
+for(const f of templates.fields)assert.ok(el('docFields').innerHTML.includes('id="doc-'+f+'"'));
+assert.ok(el('docFields').innerHTML.includes('id="docContext"'));
+assert.equal(typeof el('docContext').onchange,'function');
+assert.equal(typeof el('rahnStatus').onchange,'function');
+assert.equal(typeof el('resetTemplates').onclick,'function');
+el('docContext').value='land';el('docContext').onchange();
+assert.equal(ctx.test.docs.ijarah.data.context,'land');
+assert.equal(ctx.test.docs.ijarah.data.object,templates.make('ijarah','land').object);
+ctx.test.docs.ijarah.data.object='Objek khusus yang telah diedit';
+el('docContext').value='goods';el('docContext').onchange();
+assert.equal(ctx.test.docs.ijarah.data.object,'Objek khusus yang telah diedit');
+el('resetTemplates').onclick();
+assert.equal(ctx.test.docs.ijarah.data.object,templates.make('ijarah','goods').object);
+el('rahnStatus').value='review';el('rahnStatus').onchange();
+assert.ok(el('docFields').innerHTML.includes('id="doc-rahnMemo"'));
+assert.ok(el('docAlert').textContent.includes('belum dituntaskan'));
+console.log('Markup formulir, pemilihan objek, status gadai dan tombol reset lulus uji handler.');

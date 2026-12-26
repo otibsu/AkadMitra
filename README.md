@@ -1,4 +1,4 @@
-# AkadMitra v2.0.0 — Fiqih Muamalah Digital
+# AkadMitra v2.1.0 — Fiqih Muamalah Digital
 
 Aplikasi web statis berbahasa Indonesia untuk simulasi 12 jenis akad, penyusunan draf perjanjian, pencatatan kas, agenda jatuh tempo, dan laporan.
 
@@ -6,7 +6,7 @@ Aplikasi web statis berbahasa Indonesia untuk simulasi 12 jenis akad, penyusunan
 
 1. Ekstrak ZIP. Jangan unggah ZIP sebagai satu berkas.
 2. Buat repository GitHub, misalnya `akadmitra`.
-3. Unggah seluruh isi folder hasil ekstrak ke root repository pada branch `main`. Pastikan `index.html`, `style.css`, `models.js`, `app.js`, dan `docx.js` berada sejajar, bukan dalam folder tambahan. Sertakan `.nojekyll` jika terlihat.
+3. Unggah seluruh isi folder hasil ekstrak ke root repository pada branch `main`. Pastikan `index.html`, `style.css`, `models.js`, `app.js`, `doc-templates.js`, dan `docx.js` berada sejajar, bukan dalam folder tambahan. Sertakan `.nojekyll` jika terlihat.
 4. Commit berkas. Di repository pilih Settings → Pages.
 5. Pada Build and deployment, pilih Source: Deploy from a branch, Branch: main, Folder: /(root), lalu Save.
 6. Setelah deployment selesai, buka alamat Pages yang ditampilkan GitHub. Situs Pages biasa dapat diakses publik; periksa pengaturan akses sebelum publikasi.
@@ -29,6 +29,7 @@ Buka http://localhost:8000. Tidak perlu database, API key, npm install atau buil
 - style.css — tampilan.
 - models.js — model perhitungan khusus 12 akad.
 - app.js — navigasi, simulasi, riwayat, dokumen, pencatatan, laporan, cadangan.
+- doc-templates.js — enam template ketentuan per akad, lima jenis objek dan redaksi penyelesaian gadai lama.
 - docx.js — generator dokumen Word asli (Open XML).
 - tests/check.cjs — uji hitungan lokal (Node.js).
 - .nojekyll — penanda situs statis GitHub Pages.
@@ -41,4 +42,16 @@ Data simulasi, catatan kas, dan agenda tersimpan pada localStorage browser. Data
 
 Agenda jatuh tempo bersifat manual, tanpa notifikasi otomatis. Laporan kas bukan laporan akuntansi atau jaminan laba. Draf surat bukan nasihat hukum atau penetapan kepatuhan syariah. Pastikan objek, hak, ketentuan dan risiko akad benar-benar nyata; tinjau bersama ahli hukum dan syariah sebelum digunakan. Referensi fatwa ada di menu Panduan.
 
-Versi ini adalah source lengkap dari AkadMitra 2.0 dengan tata letak direktori disesuaikan untuk GitHub Pages.
+## Pembaruan v2.1.0 — Template perjanjian
+
+Patch dapat diterapkan pada AkadMitra v2.0.0 maupun v2.0.1; ekstrak dan timpa/unggah berkas menurut struktur folder. Favicon v2.0.1 ikut disertakan agar patch juga kompatibel dengan v2.0.0. Tidak perlu mengubah konfigurasi GitHub Pages, database, atau catatan kas lokal.
+
+1. Pilih akad sesuai transaksi yang benar-benar dilakukan; kemudian buka Surat Perjanjian.
+2. Pilih jenis objek utama dan latar belakang akad. Enam kolom ketentuan otomatis terisi sesuai akad dan objek; ubah penanda dalam kurung siku dengan data yang sebenarnya.
+3. Jika mengganti jenis objek, redaksi buatan pengguna tetap dipertahankan. Gunakan Isi ulang template untuk mengembalikan enam kolom ke redaksi bawaan.
+4. Jika terkait gadai lama, jelaskan kewajiban terdahulu, bukti penyelesaian dan pelepasan jaminan. Status belum selesai menandai surat sebagai draf rencana.
+5. Lengkapi identitas, angka simulasi, bukti hak dan pemeriksaan akad. Klik Buat / perbarui redaksi, tinjau seluruh pasal, kemudian cetak/PDF atau unduh Word sebagai draf.
+
+**Catatan syariah:** rahn merupakan akad jaminan yang dikenal dalam fikih muamalah. Yang harus diperiksa antara lain manfaat yang disyaratkan karena pinjaman, hak atas objek, transaksi yang nyata, dan kewajiban lama. Mengganti nama gadai tidak otomatis menjadikan transaksi sesuai syariah. Pada ijarah harus ada hak manfaat nyata; untuk sub-sewa harus ada kewenangan menyewakan kembali. Syirkah memerlukan kontribusi modal nyata, laba aktual sesuai nisbah, serta kerugian usaha normal menurut porsi modal. Rujukan DSN-MUI: https://dsnmui.or.id/kategori/fatwa/ (Fatwa 167/DSN-MUI/IX/2026 tentang Akad Rahn dan Produk Rahn, serta fatwa terkait akad yang dipilih).
+
+Tes lokal: 2.880 skenario simulasi dan 60 pasangan akad/jenis objek, pemeriksaan pembentukan draf, pembaruan template, serta status gadai lama.
