@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 require('../models.js');const {models,rp,alloc}=global.AkadModels;
 require('../doc-templates.js'); const templates=global.AkadDocTemplates;
 const expected={ijarah:18000000,lease:14400000,syirkah:25800000,mudharabah:13600000,murabahah:18000000,mmq:80500000,imbt:39000000,qardh:5000000,salam:10000000,istishna:12000000,wakalah:500000,jualah:900000};
-const s=fs.readFileSync('app.js','utf8'),src=s.substring(0,s.indexOf("document.addEventListener('click'"));const ctx={window:{AkadModels:global.AkadModels,AkadDocTemplates:templates},Intl,Date,console,crypto,localStorage:{getItem:()=>null}};vm.createContext(ctx);vm.runInContext(src+';globalThis.test={normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell,newDoc,renderDocFields,renderDocument,unfilledDoc,docs,setDocType:t=>{type=t}};',ctx);const {normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell}=ctx.test;
+const s=fs.readFileSync('app.js','utf8'),src=s.substring(0,s.indexOf("document.addEventListener('click'"));const ctx={window:{AkadModels:global.AkadModels,AkadDocTemplates:templates},Intl,Date,console,crypto,localStorage:{getItem:()=>null}};vm.createContext(ctx);vm.runInContext(src+';globalThis.test={normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell,newDoc,renderDocFields,renderDocument,unfilledDoc,docs,syncDocPreview,toggleDocEdit,canExport,dirty,setDocView,setDocPage:p=>{page=p},setDocType:t=>{type=t}};',ctx);const {normalizeValues,recordTotals,sanitizeState,endDate,dateString,csvCell}=ctx.test;
 assert.equal(Object.keys(models).length,12);
 const sum=(rows,index)=>rows.reduce((a,row)=>a+(typeof row[index]==='number'?row[index]:0),0);
 for(const [t,m] of Object.entries(models)){const r=m.calc(m.defaults);assert.equal(r.value,expected[t],t);assert.ok(r.valid,t);assert.ok(m.terms(m.defaults,r).every(x=>typeof x[1]==='string'&&!x[1].includes('undefined')),t);assert.equal(m.checks.length,3);}
@@ -73,8 +73,14 @@ console.log(cases+' kombinasi template, 12 naskah akad, preservasi edit, reset, 
 
 // DOM adapter test for actual generated field markup and control handlers.
 const elements=new Map();
-const el=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',style:{},hidden:false});return elements.get(id)};
-ctx.document={getElementById:el,querySelectorAll:()=>[]};
+const fields=[];
+const el=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',style:{},dataset:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v},querySelector:()=>null,hidden:false});return elements.get(id)};
+ctx.document={getElementById:el,querySelectorAll:sel=>sel==='[data-doc]'?fields:[]};
+ctx.window.matchMedia=()=>({matches:true});
+ctx.test.setDocPage('perjanjian');
+for(const key of ['aName','aId','aAddress','bName','bAddress','number','object','proof','scope','operations','payment','termination','signDate','place']) {
+ const item=el('doc-'+key);item.dataset.doc=key;item.handlers={};item.addEventListener=(name,fn)=>{item.handlers[name]=fn};fields.push(item);
+}
 ctx.confirm=()=>true;ctx.setTimeout=()=>1;ctx.clearTimeout=()=>{};
 ctx.test.setDocType('ijarah');
 ctx.test.renderDocFields();
@@ -95,3 +101,37 @@ el('rahnStatus').value='review';el('rahnStatus').onchange();
 assert.ok(el('docFields').innerHTML.includes('id="doc-rahnMemo"'));
 assert.ok(el('docAlert').textContent.includes('belum dituntaskan'));
 console.log('Markup formulir, pemilihan objek, status gadai dan tombol reset lulus uji handler.');
+
+// Verify fully automatic previews (without creating or saving a letter).
+const draft=ctx.test.docs.ijarah, paper=el('paper');
+assert.ok(draft.generated&&!draft.dirty);
+assert.equal(paper.innerHTML.match(/class="identity-table"/g).length,2);
+assert.equal(paper.innerHTML.match(/class="identity-separator">:<\/td>/g).length,4);
+assert.ok(!paper.innerHTML.includes('Nomor :'));
+el('doc-number').value='012/AKAD/2026';el('doc-number').handlers.input();
+assert.ok(paper.innerHTML.includes('Nomor : 012/AKAD/2026'));
+el('doc-aName').value='Muhammad Contoh';el('doc-aName').handlers.input();
+assert.ok(paper.innerHTML.includes('Muhammad Contoh'));
+el('doc-aId').value='000000000001';el('doc-aId').handlers.input();
+assert.equal(paper.innerHTML.match(/class="identity-separator">:<\/td>/g).length,5);
+el('doc-aAddress').value='Jalan Contoh Nomor 11\nKecamatan Contoh, Kabupaten Contoh';el('doc-aAddress').handlers.input();
+assert.ok(paper.innerHTML.includes('11<br>Kecamatan Contoh'));
+el('doc-object').value='<script>uji</script> Redaksi objek perubahan';el('doc-object').handlers.input();
+assert.ok(paper.innerHTML.includes('&lt;script&gt;uji&lt;/script&gt; Redaksi objek perubahan'));
+assert.ok(!paper.innerHTML.includes('<script>'));
+assert.equal(draft.dirty,false);
+assert.equal(ctx.test.canExport(),true);
+ctx.test.setDocView('preview',false);assert.equal(el('docLayout').dataset.view,'preview');
+ctx.test.setDocView('form',false);assert.equal(el('showDocForm')['aria-pressed'],'true');
+// Intentional manual mode: preserve free text, prevent stale exports, return to live mode.
+ctx.test.toggleDocEdit();assert.ok(draft.manual&&el('docDataFieldset').disabled);
+draft.manualChanged=true;draft.html='<p>Redaksi manual</p>';paper.innerHTML=draft.html;
+ctx.test.syncDocPreview(true);assert.equal(paper.innerHTML,draft.html);
+ctx.test.dirty();assert.equal(ctx.test.canExport(),false);
+ctx.test.toggleDocEdit();assert.ok(!draft.manual&&!draft.dirty&&!el('docDataFieldset').disabled);
+assert.ok(paper.innerHTML.includes('Muhammad Contoh'));
+assert.ok(!paper.innerHTML.includes('Redaksi manual'));
+assert.ok(ctx.test.canExport());
+ctx.test.setDocType('syirkah');ctx.test.renderDocFields();assert.ok(!paper.innerHTML.includes('Muhammad Contoh'));
+ctx.test.setDocType('ijarah');ctx.test.renderDocFields();assert.ok(paper.innerHTML.includes('Muhammad Contoh'));
+console.log('Preview realtime, titik dua, alamat multibaris, escaping, berpindah akad, mode manual dan ekspor tanpa tombol buat lulus.');
